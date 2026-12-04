@@ -15,7 +15,7 @@ ClashCommand AI is a decision-support dashboard for Clash of Clans. The 24-hour 
 
 Out of scope for the hackathon are game-client control, automated taps, private traffic access, competitive live guidance, hidden-trap inference, a faithful combat engine, and exhaustive game data. Treat official player or village integrations and read-only screen mirroring as future work.
 
-**Repository baseline.** GitHub `main` at `6346c59` contains the foundation, including the Pydantic contracts, seeded SQLite storage, frontend mock payloads, and `AGENTS.md`. D1 has a local implementation of both offline runners and Gemini screenshot intake. Its last local verification passed 23 tests and both offline HTTP smoke runs. That implementation has its own review and integration path. Live Gemini access has yet to be exercised with the team's credentials. D2's game tools and D3's frontend are separate workstreams.
+**Repository status.** GitHub `main` contains the foundation, both offline workflows, the dashboard polling endpoint, Gemini screenshot intake, D2's catalog-backed validators and scheduler, and a seeded Simulation Lab. D3 still needs to bind the frontend and verify both offline flows in the browser. Live Gemini access still needs to be exercised with the team's credentials.
 
 ## 2. Architecture
 
@@ -93,6 +93,8 @@ Coordinates are normalized to `[0,1]` from the uploaded image's upper-left origi
 | `POST /api/v1/runs` | JSON for offline battle or village. Multipart for Gemini, with JSON text in `request` and the screenshot file in `image`. Returns `202` with `run_id` and `status`. |
 | `GET /api/v1/runs/{id}` | Read status, pinned input, and terminal result or structured error. |
 | `GET /api/v1/runs/{id}/events?after=0&limit=100` | Read ordered log events. Advance the cursor using `next_after` and drain remaining pages after termination. |
+| `GET /api/v1/runs/{id}/dashboard?after=0&limit=25` | Read the run, latest panel events, and incremental activity in one poll. |
+| `POST /api/v1/simulations`, `GET /api/v1/simulations/{id}`, `POST /api/v1/simulations/{id}/step` | Start and inspect the seeded hero scenario. Send the current `expected_version` when advancing a tick. |
 
 ```json
 {
@@ -116,17 +118,17 @@ Run states are `queued`, `running`, `approved`, `rejected`, `needs_input`, and `
 
 ### D1 checklist
 
-- [ ] Publish the offline battle and village runners for review. Keep the API schemas and fixture behavior available while other modules are developed.
+- [x] Publish and merge the offline battle and village runners and combined dashboard endpoint. Keep the API schemas and fixture behavior available while other modules are developed.
 - [ ] Keep Gemini credentials in local environment configuration. Confirm an available image model and project quota before a live smoke test. Verify image upload, structured output, and plain failures with mocks even when credentials are unavailable.
-- [ ] Connect D2's validators and scheduler at the runner's existing fixture adapter call sites. Map any catalog differences in the adapter. Keep the HTTP envelopes stable.
+- [x] Connect D2's validators and scheduler at the runner call sites. Keep the HTTP envelopes stable.
 - [ ] Review D2 and D3 handoffs and coordinate the clean-checkout demo.
 
 ### D2 checklist
 
-- [ ] Create a source-aware catalog and a reproducible capacity fixture. Implement `validate_attack(proposal, profile, observations, catalog) -> ValidationResult`.
-- [ ] Implement `schedule_upgrades(village, ranked_ids, catalog) -> UpgradePlan` and `validate_schedule(proposal, village, catalog) -> ValidationResult`. Replay the schedule independently of the ranking and scheduling logic.
-- [ ] Supply fixture data for the exact-balance build, available lab, and hero war conflict. Test unavailable troops and heroes, unknown costs, overlapping slots, and the war boundary.
-- [ ] Attempt Simulation Lab only if both browser flows pass. Keep the test scenario seeded and label simulated outputs.
+- [x] Create a source-aware catalog and a reproducible capacity fixture. Implement `validate_attack(proposal, profile, observations, catalog) -> ValidationResult`.
+- [x] Implement `schedule_upgrades(village, ranked_ids, catalog) -> UpgradePlan` and `validate_schedule(proposal, village, catalog) -> ValidationResult`. Replay the schedule independently of the ranking and scheduling logic.
+- [x] Supply fixture data for the exact-balance build, available lab, and hero war conflict. Test unavailable troops and heroes, unknown costs, unavailable slots, and the war boundary.
+- [x] Publish the seeded low-hero-health Simulation Lab scenario. The API labels its events as simulation and rejects stale steps.
 
 ### D3 checklist
 
